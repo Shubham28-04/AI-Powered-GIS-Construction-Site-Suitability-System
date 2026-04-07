@@ -1,0 +1,4 @@
+image_path,soil_type,slope,elevation,rainfall,risk_label,site_id,x,y
+alluvial/img_001.jpg,alluvial,7.50,120.00,85.00,Low,site_001,78.123456,17.456789
+black/img_002.jpg,black,14.20,96.00,210.00,Medium,site_002,78.124000,17.457000
+red/img_003.jpg,red,18.00,150.00,240.00,,site_003,78.125000,17.458000

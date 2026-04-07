@@ -1,0 +1,46 @@
+# Python / ML
+.venv/
+ml_module/.venv/
+__pycache__/
+ml_module/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# ML outputs / trained models
+ml_module/artifacts/
+ml_module/test_artifacts/
+ml_module/test_run_artifacts/
+ml_module/test_dataset_prepared/
+*.pkl
+*.pt
+*.pth
+*.h5
+
+# Datasets
+data/
+datasets/
+ml_module/real_dataset/
+
+# Node
+node_modules/
+client/node_modules/
+client/dist/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Server runtime files
+server/data/*.sqlite
+server/data/*.sqlite-journal
+server/data/*.sqlite-shm
+server/data/*.sqlite-wal
+server/data/state.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
