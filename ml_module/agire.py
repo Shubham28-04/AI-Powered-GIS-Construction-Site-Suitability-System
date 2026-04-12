@@ -19,12 +19,19 @@ def derive_risk_label(
     score = 0.0
     soil_key = soil_type.lower().strip()
     soil_penalty = {
+        "alluvial": 0.2,
+        "arid": 1.2,
+        "black": 0.4,
         "loamy": 0.0,
         "gravel": 0.3,
         "sandy": 0.7,
         "clay": 1.2,
+        "laterite": 0.8,
+        "mountain": 1.5,
+        "red": 0.6,
         "silt": 0.9,
         "rocky": 1.1,
+        "yellow": 0.7,
     }.get(soil_key, 0.8)
 
     if slope > thresholds.caution_slope_threshold:

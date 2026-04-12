@@ -56,6 +56,7 @@ def train_soil_classifier(
     train_loader: DataLoader[tuple[torch.Tensor, int]],
     val_loader: DataLoader[tuple[torch.Tensor, int]] | None,
     config: CNNTrainingConfig,
+    class_weights: torch.Tensor | None = None,
     device: str = "cpu",
 ) -> dict[str, list[float]]:
     optimizer = torch.optim.Adam(
@@ -63,10 +64,12 @@ def train_soil_classifier(
         lr=config.learning_rate,
         weight_decay=config.weight_decay,
     )
-    criterion = nn.CrossEntropyLoss()
+    criterion = nn.CrossEntropyLoss(weight=class_weights.to(device) if class_weights is not None else None)
     model.to(device)
 
     history = {"train_loss": [], "train_accuracy": [], "val_loss": [], "val_accuracy": []}
+    best_score = float("-inf")
+    best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
 
     for _epoch in range(config.epochs):
         model.train()
@@ -95,11 +98,19 @@ def train_soil_classifier(
         if val_loader is None:
             history["val_loss"].append(0.0)
             history["val_accuracy"].append(0.0)
+            if history["train_accuracy"][-1] > best_score:
+                best_score = float(history["train_accuracy"][-1])
+                best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
             continue
 
         val_loss, val_accuracy = evaluate_soil_classifier(model, val_loader, device=device)
         history["val_loss"].append(val_loss)
         history["val_accuracy"].append(val_accuracy)
+        if val_accuracy >= best_score:
+            best_score = float(val_accuracy)
+            best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
+
+    model.load_state_dict(best_state)
 
     return history
 

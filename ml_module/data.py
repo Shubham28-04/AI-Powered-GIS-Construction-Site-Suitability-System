@@ -111,10 +111,17 @@ def split_records(
 
 
 class SoilImageDataset(Dataset[tuple[torch.Tensor, int]]):
-    def __init__(self, records: list[SoilRecord], label_encoder: LabelEncoder, image_size: int = 64) -> None:
+    def __init__(
+        self,
+        records: list[SoilRecord],
+        label_encoder: LabelEncoder,
+        image_size: int = 64,
+        augment: bool = False,
+    ) -> None:
         self.records = records
         self.label_encoder = label_encoder
         self.image_size = image_size
+        self.augment = augment
 
     def __len__(self) -> int:
         return len(self.records)
@@ -122,9 +129,35 @@ class SoilImageDataset(Dataset[tuple[torch.Tensor, int]]):
     def __getitem__(self, index: int) -> tuple[torch.Tensor, int]:
         record = self.records[index]
         image = load_image_array(record.image_path, image_size=self.image_size)
+        if self.augment:
+            image = self._augment_image(image)
         tensor = torch.from_numpy(np.transpose(image, (2, 0, 1))).float()
         label = self.label_encoder.transform([record.soil_type])[0]
         return tensor, label
+
+    def _augment_image(self, image: np.ndarray) -> np.ndarray:
+        augmented = image.copy()
+
+        if np.random.rand() < 0.5:
+            augmented = np.flip(augmented, axis=1)
+        if np.random.rand() < 0.2:
+            augmented = np.flip(augmented, axis=0)
+
+        rotation_count = int(np.random.randint(0, 4))
+        if rotation_count:
+            augmented = np.rot90(augmented, k=rotation_count).copy()
+
+        brightness = float(np.random.uniform(0.9, 1.1))
+        contrast = float(np.random.uniform(0.9, 1.1))
+        mean = augmented.mean(axis=(0, 1), keepdims=True)
+        augmented = (augmented - mean) * contrast + mean
+        augmented = augmented * brightness
+
+        noise_scale = float(np.random.uniform(0.0, 0.02))
+        if noise_scale > 0:
+            augmented = augmented + np.random.normal(0.0, noise_scale, size=augmented.shape).astype(np.float32)
+
+        return np.clip(augmented, 0.0, 1.0).astype(np.float32)
 
 
 def load_image_array(image_path: str | Path, image_size: int = 64) -> np.ndarray:

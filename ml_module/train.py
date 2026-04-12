@@ -72,7 +72,7 @@ def main() -> None:
     if not train_records:
         raise SystemExit("Training split is empty. Increase dataset size or reduce validation split.")
 
-    train_dataset = SoilImageDataset(train_records, label_encoder=label_encoder, image_size=args.image_size)
+    train_dataset = SoilImageDataset(train_records, label_encoder=label_encoder, image_size=args.image_size, augment=True)
     val_dataset = SoilImageDataset(val_records, label_encoder=label_encoder, image_size=args.image_size) if val_records else None
 
     train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True, num_workers=0)
@@ -86,11 +86,13 @@ def main() -> None:
     )
 
     soil_model = SoilClassifierCNN(num_classes=len(label_encoder), image_size=args.image_size)
+    class_weights = _build_class_weights(train_records, label_encoder)
     history = train_soil_classifier(
         model=soil_model,
         train_loader=train_loader,
         val_loader=val_loader,
         config=cnn_config,
+        class_weights=class_weights,
         device=device,
     )
 
@@ -160,6 +162,14 @@ def _ensure_risk_labels(records: list[SoilRecord], thresholds: RiskThresholdConf
                 rainfall=record.rainfall,
                 thresholds=thresholds,
             )
+
+
+def _build_class_weights(records: list[SoilRecord], label_encoder: LabelEncoder) -> torch.Tensor:
+    encoded = np.array(label_encoder.transform(record.soil_type for record in records), dtype=np.int32)
+    counts = np.bincount(encoded, minlength=len(label_encoder)).astype(np.float32)
+    counts[counts == 0.0] = 1.0
+    inverse_frequency = counts.sum() / (len(counts) * counts)
+    return torch.tensor(inverse_frequency, dtype=torch.float32)
 
 
 if __name__ == "__main__":

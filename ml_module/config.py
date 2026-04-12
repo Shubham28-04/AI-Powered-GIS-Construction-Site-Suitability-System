@@ -5,12 +5,19 @@ from dataclasses import dataclass
 RISK_LABELS = ("Low", "Medium", "High")
 
 SOIL_BASE_SUITABILITY = {
+    "alluvial": 86.0,
+    "arid": 50.0,
     "clay": 55.0,
+    "black": 82.0,
     "sandy": 64.0,
     "loamy": 88.0,
     "rocky": 48.0,
     "gravel": 74.0,
+    "laterite": 58.0,
+    "mountain": 42.0,
+    "red": 70.0,
     "silt": 60.0,
+    "yellow": 66.0,
 }
 
 
