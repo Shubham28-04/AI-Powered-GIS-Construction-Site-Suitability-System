@@ -1,0 +1,11 @@
+services:
+  geobuild-ai:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.app
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: development
+      SECRET_KEY: change-me-in-production-with-a-very-long-secret-key
+      ALLOWED_ORIGINS: http://127.0.0.1:8000

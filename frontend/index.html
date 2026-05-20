@@ -1,148 +1,16 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GeoBuild AI</title>
-    <link rel="stylesheet" href="/assets/styles.css" />
+    <meta
+      name="description"
+      content="GeoBuild AI is a production-style GIS and AI platform for secure construction site intelligence, spatial analytics, and location recommendations."
+    />
+    <title>GeoBuild AI Platform</title>
   </head>
   <body>
-    <div class="app-shell">
-      <header class="topbar">
-        <div class="title-block">
-          <p class="eyebrow">AI-Powered GIS Construction Site Suitability System</p>
-          <h1>GeoBuild AI</h1>
-          <p class="hero-copy">Upload one soil image, enter site values, and get the final construction-suitability result.</p>
-        </div>
-        <div class="topbar-status">
-          <span class="status-chip">Live API</span>
-          <span class="status-chip">Real Image CNN</span>
-          <span class="status-chip">7 Soil Classes</span>
-        </div>
-      </header>
-
-      <main class="dashboard">
-        <section class="card input-column">
-          <div class="section-head">
-            <p class="section-tag">Input</p>
-            <h2>Analyze a Site</h2>
-          </div>
-
-          <form id="predict-form" class="predict-form">
-            <label class="upload-panel" for="image-input">
-              <input id="image-input" type="file" accept="image/*" required />
-              <div id="upload-empty" class="upload-empty">
-                <strong>Upload Soil Image</strong>
-                <span>JPG, JPEG, PNG, or any format supported by the ML loader.</span>
-              </div>
-              <img id="image-preview" class="image-preview hidden" alt="Soil preview" />
-            </label>
-
-            <div class="field-grid">
-              <label>
-                <span>Slope</span>
-                <input id="slope-input" type="number" step="0.1" value="7" required />
-              </label>
-              <label>
-                <span>Elevation</span>
-                <input id="elevation-input" type="number" step="0.1" value="150" required />
-              </label>
-              <label>
-                <span>Rainfall</span>
-                <input id="rainfall-input" type="number" step="0.1" value="120" required />
-              </label>
-            </div>
-
-            <details class="optional-block">
-              <summary>Optional candidate locations</summary>
-              <label class="optional-field">
-                <span>Candidate Locations JSON</span>
-                <textarea id="candidate-input" rows="5" placeholder='[{"label":"Grid-A3","slope":6,"elevation":130,"rainfall":95,"x":12,"y":8}]'></textarea>
-              </label>
-              <button type="button" id="load-sample" class="ghost-btn">Load Example</button>
-            </details>
-
-            <button type="submit" class="primary-btn">Run Analysis</button>
-          </form>
-
-          <div id="status-banner" class="status-banner">Backend ready. Submit a soil image to begin.</div>
-        </section>
-
-        <section class="results-column">
-          <div class="summary-grid">
-            <article class="card metric">
-              <p class="metric-label">Soil Type</p>
-              <h3 id="soil-type-value">Waiting</h3>
-              <p id="soil-type-note" class="metric-note">Run analysis to classify the sample.</p>
-            </article>
-            <article class="card metric score-card">
-              <p class="metric-label">Suitability Score</p>
-              <h3 id="score-value">--</h3>
-              <p class="metric-note">AGIRE weighted score</p>
-            </article>
-            <article class="card metric">
-              <p class="metric-label">Risk Level</p>
-              <h3 id="risk-value">--</h3>
-              <p class="metric-note">Low, medium, or high exposure</p>
-            </article>
-            <article class="card metric">
-              <p class="metric-label">Confidence</p>
-              <h3 id="confidence-value">--</h3>
-              <p id="confidence-note" class="metric-note">Prediction certainty appears after inference.</p>
-            </article>
-          </div>
-
-          <div class="primary-grid">
-            <section class="card result-card">
-              <div class="section-head">
-                <p class="section-tag">Placement</p>
-                <h2>Suggested Safe Building Location</h2>
-              </div>
-              <p id="placement-value" class="lead-text">No recommendation yet.</p>
-              <p id="placement-reason" class="detail-text">The engine will explain why the site is considered safe or risky.</p>
-            </section>
-
-            <section class="card result-card">
-              <div class="section-head">
-                <p class="section-tag">Uncertainty</p>
-                <h2>Confidence Interpretation</h2>
-              </div>
-              <p id="uncertainty-value" class="lead-text">Run an analysis to inspect model confidence.</p>
-            </section>
-          </div>
-
-          <details id="advanced-panel" class="advanced-panel">
-            <summary>Advanced model details</summary>
-            <div class="advanced-grid">
-              <section class="card inner-card">
-                <div class="section-head">
-                  <p class="section-tag">Probabilities</p>
-                  <h2>Soil Class Distribution</h2>
-                </div>
-                <div id="soil-bars" class="bar-list"></div>
-              </section>
-
-              <section class="card inner-card">
-                <div class="section-head">
-                  <p class="section-tag">Risk Engine</p>
-                  <h2>Risk Probability Breakdown</h2>
-                </div>
-                <div id="risk-bars" class="bar-list"></div>
-              </section>
-
-              <section class="card inner-card">
-                <div class="section-head">
-                  <p class="section-tag">AGIRE</p>
-                  <h2>Score Components</h2>
-                </div>
-                <div id="agire-grid" class="agire-grid"></div>
-              </section>
-            </div>
-          </details>
-        </section>
-      </main>
-    </div>
-
-    <script src="/assets/app.js"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
   </body>
-</html>
+  </html>

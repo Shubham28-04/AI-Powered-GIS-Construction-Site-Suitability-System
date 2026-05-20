@@ -13,9 +13,53 @@ from .config import CNNTrainingConfig
 from .utils import ensure_directory
 
 
-class SoilClassifierCNN(nn.Module):
-    """Compact CNN for soil texture classification."""
+class ConvBlock(nn.Module):
+    def __init__(self, in_channels: int, out_channels: int) -> None:
+        super().__init__()
+        self.block = nn.Sequential(
+            nn.Conv2d(in_channels, out_channels, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(out_channels),
+            nn.SiLU(),
+            nn.Conv2d(out_channels, out_channels, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(out_channels),
+            nn.SiLU(),
+            nn.MaxPool2d(2),
+            nn.Dropout2d(0.08),
+        )
 
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        return self.block(inputs)
+
+
+class SoilClassifierCNN(nn.Module):
+    """A stronger but still lightweight CNN for soil texture classification."""
+
+    def __init__(self, num_classes: int, image_size: int = 64) -> None:
+        super().__init__()
+        self.image_size = image_size
+        self.features = nn.Sequential(
+            ConvBlock(3, 32),
+            ConvBlock(32, 64),
+            ConvBlock(64, 128),
+            nn.Conv2d(128, 192, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(192),
+            nn.SiLU(),
+            nn.AdaptiveAvgPool2d(1),
+        )
+        self.classifier = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(192, 128),
+            nn.SiLU(),
+            nn.Dropout(0.35),
+            nn.Linear(128, num_classes),
+        )
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        features = self.features(inputs)
+        return self.classifier(features)
+
+
+class LegacySoilClassifierCNN(nn.Module):
     def __init__(self, num_classes: int, image_size: int = 64) -> None:
         super().__init__()
         self.image_size = image_size
@@ -58,20 +102,37 @@ def train_soil_classifier(
     config: CNNTrainingConfig,
     class_weights: torch.Tensor | None = None,
     device: str = "cpu",
-) -> dict[str, list[float]]:
-    optimizer = torch.optim.Adam(
+) -> dict[str, list[float] | float | int]:
+    optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=config.learning_rate,
         weight_decay=config.weight_decay,
     )
-    criterion = nn.CrossEntropyLoss(weight=class_weights.to(device) if class_weights is not None else None)
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+        optimizer,
+        mode="max",
+        factor=0.5,
+        patience=2,
+        min_lr=1e-5,
+    )
+    criterion = nn.CrossEntropyLoss(
+        weight=class_weights.to(device) if class_weights is not None else None,
+        label_smoothing=config.label_smoothing,
+    )
     model.to(device)
 
-    history = {"train_loss": [], "train_accuracy": [], "val_loss": [], "val_accuracy": []}
+    history: dict[str, list[float] | float | int] = {
+        "train_loss": [],
+        "train_accuracy": [],
+        "val_loss": [],
+        "val_accuracy": [],
+        "best_val_accuracy": 0.0,
+        "best_epoch": 0,
+    }
     best_score = float("-inf")
     best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
 
-    for _epoch in range(config.epochs):
+    for epoch in range(config.epochs):
         model.train()
         running_loss = 0.0
         correct = 0
@@ -92,22 +153,27 @@ def train_soil_classifier(
             correct += int((predictions == labels).sum().item())
             total += int(labels.size(0))
 
-        history["train_loss"].append(running_loss / max(total, 1))
-        history["train_accuracy"].append(correct / max(total, 1))
+        train_loss = running_loss / max(total, 1)
+        train_accuracy = correct / max(total, 1)
+        history["train_loss"].append(train_loss)
+        history["train_accuracy"].append(train_accuracy)
 
         if val_loader is None:
             history["val_loss"].append(0.0)
             history["val_accuracy"].append(0.0)
-            if history["train_accuracy"][-1] > best_score:
-                best_score = float(history["train_accuracy"][-1])
+            if train_accuracy > best_score:
+                best_score = float(train_accuracy)
                 best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
             continue
 
         val_loss, val_accuracy = evaluate_soil_classifier(model, val_loader, device=device)
+        scheduler.step(val_accuracy)
         history["val_loss"].append(val_loss)
         history["val_accuracy"].append(val_accuracy)
         if val_accuracy >= best_score:
             best_score = float(val_accuracy)
+            history["best_val_accuracy"] = float(val_accuracy)
+            history["best_epoch"] = epoch + 1
             best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
 
     model.load_state_dict(best_state)
@@ -174,7 +240,15 @@ def save_soil_classifier(
 
 def load_soil_classifier(file_path: str | Path, device: str = "cpu") -> tuple[SoilClassifierCNN, dict[str, Any]]:
     bundle = torch.load(file_path, map_location=device)
-    model = SoilClassifierCNN(num_classes=len(bundle["class_names"]), image_size=int(bundle["image_size"]))
+    image_size = int(bundle["image_size"])
+    class_count = len(bundle["class_names"])
+    state_dict = bundle["state_dict"]
+
+    if "features.0.block.0.weight" in state_dict:
+        model = SoilClassifierCNN(num_classes=class_count, image_size=image_size)
+    else:
+        model = LegacySoilClassifierCNN(num_classes=class_count, image_size=image_size)
+
     model.load_state_dict(bundle["state_dict"])
     model.to(device)
     model.eval()

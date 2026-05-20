@@ -169,10 +169,11 @@ def load_image_array(image_path: str | Path, image_size: int = 64) -> np.ndarray
     elif suffix in {".pgm", ".ppm"}:
         array = _load_portable_anymap(path)
     else:
-        array = _load_with_optional_pillow(path)
+        array = _load_with_optional_pillow(path, image_size=image_size)
 
     array = _ensure_three_channels(array)
-    array = _resize_nearest(array, image_size, image_size)
+    if array.shape[0] != image_size or array.shape[1] != image_size:
+        array = _resize_nearest(array, image_size, image_size)
     array = array.astype(np.float32)
     if array.max() > 1.0:
         array /= 255.0
@@ -225,13 +226,14 @@ def _load_records_from_folders(dataset_root: Path) -> list[SoilRecord]:
     return records
 
 
-def _load_with_optional_pillow(image_path: Path) -> np.ndarray:
+def _load_with_optional_pillow(image_path: Path, image_size: int) -> np.ndarray:
     if Image is None:
         raise RuntimeError(
             "Pillow is required to read PNG/JPG soil images. "
             "Either install Pillow or provide `.npy`, `.pgm`, or `.ppm` inputs."
         )
     image = Image.open(image_path).convert("RGB")
+    image = image.resize((image_size, image_size), Image.Resampling.BILINEAR)
     return np.asarray(image, dtype=np.float32)
 
 

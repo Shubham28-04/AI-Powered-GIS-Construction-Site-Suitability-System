@@ -31,10 +31,11 @@ class DataConfig:
 
 @dataclass(slots=True)
 class CNNTrainingConfig:
-    epochs: int = 12
+    epochs: int = 18
     batch_size: int = 16
     learning_rate: float = 1e-3
     weight_decay: float = 1e-4
+    label_smoothing: float = 0.05
 
 
 @dataclass(slots=True)

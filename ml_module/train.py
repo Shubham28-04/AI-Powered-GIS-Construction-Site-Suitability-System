@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, WeightedRandomSampler
 
 if __package__ is None or __package__ == "":
     sys.path.append(str(Path(__file__).resolve().parents[1]))
@@ -75,7 +75,14 @@ def main() -> None:
     train_dataset = SoilImageDataset(train_records, label_encoder=label_encoder, image_size=args.image_size, augment=True)
     val_dataset = SoilImageDataset(val_records, label_encoder=label_encoder, image_size=args.image_size) if val_records else None
 
-    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True, num_workers=0)
+    sample_weights = _build_sample_weights(train_records, label_encoder)
+    sampler = WeightedRandomSampler(
+        weights=torch.tensor(sample_weights, dtype=torch.double),
+        num_samples=len(sample_weights),
+        replacement=True,
+    )
+
+    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, sampler=sampler, num_workers=0)
     val_loader = DataLoader(val_dataset, batch_size=args.batch_size, shuffle=False, num_workers=0) if val_dataset else None
 
     device = "cuda" if torch.cuda.is_available() and not args.cpu else "cpu"
@@ -149,6 +156,7 @@ def main() -> None:
     print(f"Final CNN train accuracy: {history['train_accuracy'][-1]:.4f}")
     if history["val_accuracy"]:
         print(f"Final CNN validation accuracy: {history['val_accuracy'][-1]:.4f}")
+    print(f"Best CNN validation accuracy: {float(history.get('best_val_accuracy', 0.0)):.4f}")
     print(f"Risk model validation accuracy: {risk_val_accuracy:.4f}")
 
 
@@ -170,6 +178,14 @@ def _build_class_weights(records: list[SoilRecord], label_encoder: LabelEncoder)
     counts[counts == 0.0] = 1.0
     inverse_frequency = counts.sum() / (len(counts) * counts)
     return torch.tensor(inverse_frequency, dtype=torch.float32)
+
+
+def _build_sample_weights(records: list[SoilRecord], label_encoder: LabelEncoder) -> np.ndarray:
+    encoded = np.array(label_encoder.transform(record.soil_type for record in records), dtype=np.int32)
+    counts = np.bincount(encoded, minlength=len(label_encoder)).astype(np.float32)
+    counts[counts == 0.0] = 1.0
+    weights = 1.0 / counts[encoded]
+    return weights / weights.mean()
 
 
 if __name__ == "__main__":

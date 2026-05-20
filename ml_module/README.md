@@ -74,11 +74,18 @@ ml_module/
 
 ### 5. Building Placement Suggestion
 
-`placement.py` applies safety rules:
+`placement.py` now supports two placement modes:
 
-- avoid high slope
-- avoid high rainfall
-- prefer flatter and better-drained locations
+- site-guidance rules when only one surveyed point is available
+- AI-guided candidate ranking when multiple building locations are provided
+
+The AI-guided ranking combines:
+
+- predicted soil type from the CNN
+- fused terrain and rainfall features
+- risk probabilities from the trained forest model
+- AGIRE suitability score
+- uncertainty-aware confidence
 
 ### 6. Uncertainty and Confidence
 
@@ -209,6 +216,20 @@ Run:
 python -m ml_module.predict --model-dir ml_module/artifacts --soil-image path/to/query_soil_image.jpg --slope 8.0 --elevation 120.0 --rainfall 90.0 --candidate-file ml_module/examples/candidate_locations.json
 ```
 
+### Step 7. Optimize Artifacts For Low-Resource Inference
+
+Prune the CNN weights and copy the remaining artifacts into a lighter deployment folder:
+
+```bash
+python -m ml_module.optimize --model-dir ml_module/artifacts --output-dir ml_module/artifacts_optimized --prune-amount 0.20
+```
+
+For very limited training capacity, prefer:
+
+```bash
+python -m ml_module.train --dataset-root ml_module/real_dataset --metadata ml_module/real_dataset/metadata.csv --output-dir ml_module/artifacts_low_resource --epochs 4 --batch-size 8 --image-size 48 --cpu
+```
+
 ## For Learning: Train Without Real Data
 
 If you want to understand the pipeline before collecting real GIS data, generate a synthetic dataset:
@@ -260,6 +281,5 @@ This module is ready for:
 - terrain and rainfall feature fusion
 - risk prediction
 - AGIRE suitability scoring
-- rule-based safe placement suggestion
+- AI-guided safe placement suggestion
 - uncertainty-aware confidence output
-
